@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}{{ estimate.estimate_no }} - 見積詳細{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>見積詳細: {{ estimate.estimate_no }}</h2>
+    <div>
+        {% if estimate.status in ['draft', 'rejected'] %}
+        <a href="/estimates/{{ estimate.id }}/edit" class="btn btn-warning">
+            <i class="bi bi-pencil"></i> 編集
+        </a>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#approvalModal">
+            <i class="bi bi-send"></i> 承認申請
+        </button>
+        {% endif %}
+        <a href="/api/v1/estimates/{{ estimate.id }}/excel" class="btn btn-success">
+            <i class="bi bi-file-earmark-excel"></i> Excel出力
+        </a>
+        <a href="/estimates" class="btn btn-outline-secondary">一覧に戻る</a>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-header">基本情報</div>
+            <div class="card-body">
+                <table class="table table-borderless">
+                    <tr><th width="150">見積番号</th><td>{{ estimate.estimate_no }}</td></tr>
+                    <tr><th>件名</th><td>{{ estimate.title }}</td></tr>
+                    <tr><th>顧客</th><td>{{ estimate.project.customer.name if estimate.project and estimate.project.customer else '-' }}</td></tr>
+                    <tr><th>案件</th><td>{{ estimate.project.name if estimate.project else '-' }}</td></tr>
+                    <tr><th>見積日</th><td>{{ estimate.estimate_date }}</td></tr>
+                    <tr><th>有効期限</th><td>{{ estimate.valid_until or '-' }}</td></tr>
+                    <tr><th>ステータス</th><td><span class="status-{{ estimate.status }} fw-bold">{{ status_labels.get(estimate.status, estimate.status) }}</span></td></tr>
+                    {% if estimate.description %}
+                    <tr><th>説明</th><td>{{ estimate.description }}</td></tr>
+                    {% endif %}
+                </table>
+            </div>
+        </div>
+
+        <!-- Items -->
+        <div class="card mb-4">
+            <div class="card-header">見積明細</div>
+            <div class="card-body">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>No.</th>
+                            <th>分類</th>
+                            <th>品名・内容</th>
+                            <th>数量</th>
+                            <th>単位</th>
+                            <th class="text-end">単価</th>
+                            <th class="text-end">金額</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in estimate.items | sort(attribute='item_no') %}
+                        <tr>
+                            <td>{{ item.item_no }}</td>
+                            <td>{{ type_labels.get(item.item_type, item.item_type) }}</td>
+                            <td>{{ item.description }}</td>
+                            <td>{{ item.quantity }}</td>
+                            <td>{{ item.unit or '' }}</td>
+                            <td class="text-end">¥{{ "{:,.0f}".format(item.unit_price) }}</td>
+                            <td class="text-end">¥{{ "{:,.0f}".format(item.amount) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="table-light">
+                            <td colspan="6" class="text-end fw-bold">小計</td>
+                            <td class="text-end fw-bold">¥{{ "{:,.0f}".format(estimate.subtotal_amount) }}</td>
+                        </tr>
+                        <tr class="table-light">
+                            <td colspan="6" class="text-end">消費税（{{ estimate.tax_rate }}%）</td>
+                            <td class="text-end">¥{{ "{:,.0f}".format(estimate.tax_amount) }}</td>
+                        </tr>
+                        <tr class="table-primary">
+                            <td colspan="6" class="text-end fw-bold">合計</td>
+                            <td class="text-end fw-bold fs-5">¥{{ "{:,.0f}".format(estimate.total_amount) }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <!-- Approval History -->
+        {% if approvals %}
+        <div class="card mb-4">
+            <div class="card-header">承認履歴</div>
+            <div class="card-body">
+                <table class="table">
+                    <thead>
+                        <tr><th>承認者</th><th>ステータス</th><th>コメント</th><th>日時</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for a in approvals %}
+                        <tr>
+                            <td>{{ a.approver.full_name or a.approver.username }}</td>
+                            <td><span class="status-{{ a.status }}">{{ approval_status_labels.get(a.status, a.status) }}</span></td>
+                            <td>{{ a.comment or '-' }}</td>
+                            <td>{{ a.responded_at.strftime('%Y-%m-%d %H:%M') if a.responded_at else a.requested_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="col-md-4">
+        <div class="card mb-4">
+            <div class="card-header">金額サマリ</div>
+            <div class="card-body">
+                <table class="table table-borderless">
+                    <tr><td>小計</td><td class="text-end">¥{{ "{:,.0f}".format(estimate.subtotal_amount) }}</td></tr>
+                    <tr><td>消費税</td><td class="text-end">¥{{ "{:,.0f}".format(estimate.tax_amount) }}</td></tr>
+                    <tr class="border-top"><td class="fw-bold">合計</td><td class="text-end fw-bold fs-4">¥{{ "{:,.0f}".format(estimate.total_amount) }}</td></tr>
+                </table>
+            </div>
+        </div>
+        {% if estimate.notes %}
+        <div class="card mb-4">
+            <div class="card-header">備考</div>
+            <div class="card-body">{{ estimate.notes }}</div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Approval Modal -->
+<div class="modal fade" id="approvalModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="approvalForm">
+                <div class="modal-header">
+                    <h5 class="modal-title">承認申請</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">承認者</label>
+                        <select name="approver_id" id="approverId" class="form-select" required>
+                            {% for u in approvers %}
+                            <option value="{{ u.id }}">{{ u.full_name or u.username }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">キャンセル</button>
+                    <button type="submit" class="btn btn-primary">申請する</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('approvalForm')?.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const approverId = document.getElementById('approverId').value;
+    const res = await fetch('/api/v1/approvals/estimates/{{ estimate.id }}/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ approver_id: parseInt(approverId) })
+    });
+    if (res.ok) {
+        location.reload();
+    } else {
+        const data = await res.json();
+        alert(data.detail || 'エラーが発生しました');
+    }
+});
+</script>
+{% endblock %}

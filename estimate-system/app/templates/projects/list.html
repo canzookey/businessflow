@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}案件一覧 - 見積積算システム{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>案件一覧</h2>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#projectModal" onclick="resetForm()">
+        <i class="bi bi-plus-lg"></i> 新規登録
+    </button>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>案件コード</th>
+                    <th>案件名</th>
+                    <th>顧客</th>
+                    <th>ステータス</th>
+                    <th>開始日</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in projects %}
+                <tr>
+                    <td>{{ p.code }}</td>
+                    <td>{{ p.name }}</td>
+                    <td>{{ p.customer.name if p.customer else '-' }}</td>
+                    <td>{{ project_status_labels.get(p.status, p.status) }}</td>
+                    <td>{{ p.start_date or '-' }}</td>
+                    <td>
+                        <a href="/estimates?project_id={{ p.id }}" class="btn btn-sm btn-outline-success" title="見積一覧">
+                            <i class="bi bi-file-earmark-text"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% if not projects %}
+                <tr><td colspan="6" class="text-center text-muted">案件がありません</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="projectModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="projectForm">
+                <div class="modal-header">
+                    <h5 class="modal-title">案件登録</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">顧客 <span class="text-danger">*</span></label>
+                        <select id="pCustomerId" class="form-select" required>
+                            <option value="">選択してください</option>
+                            {% for c in customers %}
+                            <option value="{{ c.id }}">{{ c.code }} - {{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">案件コード <span class="text-danger">*</span></label>
+                        <input type="text" id="pCode" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">案件名 <span class="text-danger">*</span></label>
+                        <input type="text" id="pName" class="form-control" required>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">開始日</label>
+                            <input type="date" id="pStartDate" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">終了日</label>
+                            <input type="date" id="pEndDate" class="form-control">
+                        </div>
+                    </div>
+                    <div class="mb-3 mt-3">
+                        <label class="form-label">説明</label>
+                        <textarea id="pDescription" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">キャンセル</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function resetForm() {
+    ['pCustomerId','pCode','pName','pStartDate','pEndDate','pDescription'].forEach(id => {
+        document.getElementById(id).value = '';
+    });
+}
+
+document.getElementById('projectForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const data = {
+        customer_id: parseInt(document.getElementById('pCustomerId').value),
+        code: document.getElementById('pCode').value,
+        name: document.getElementById('pName').value,
+        start_date: document.getElementById('pStartDate').value || null,
+        end_date: document.getElementById('pEndDate').value || null,
+        description: document.getElementById('pDescription').value || null,
+    };
+    const res = await fetch('/api/v1/projects', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+    });
+    if (res.ok) { location.reload(); }
+    else { const err = await res.json(); alert(err.detail || 'エラーが発生しました'); }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% block title %}新規見積作成 - 見積積算システム{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>{% if edit_mode %}見積編集{% else %}新規見積作成{% endif %}</h2>
+    <a href="/estimates" class="btn btn-outline-secondary">一覧に戻る</a>
+</div>
+
+<form id="estimateForm">
+    <div class="card mb-4">
+        <div class="card-header">基本情報</div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">案件 <span class="text-danger">*</span></label>
+                    <select name="project_id" id="projectId" class="form-select" required>
+                        <option value="">選択してください</option>
+                        {% for p in projects %}
+                        <option value="{{ p.id }}" {% if estimate and estimate.project_id == p.id %}selected{% endif %}>
+                            {{ p.code }} - {{ p.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">件名 <span class="text-danger">*</span></label>
+                    <input type="text" name="title" class="form-control" required value="{{ estimate.title if estimate else '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">見積日 <span class="text-danger">*</span></label>
+                    <input type="date" name="estimate_date" class="form-control" required value="{{ estimate.estimate_date if estimate else today }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">有効期限</label>
+                    <input type="date" name="valid_until" class="form-control" value="{{ estimate.valid_until if estimate and estimate.valid_until else '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">納期</label>
+                    <input type="date" name="delivery_date" class="form-control" value="{{ estimate.delivery_date if estimate and estimate.delivery_date else '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">消費税率（%）</label>
+                    <input type="number" name="tax_rate" class="form-control" step="0.01" value="{{ estimate.tax_rate if estimate else '10.00' }}">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">説明</label>
+                    <textarea name="description" class="form-control" rows="2">{{ estimate.description if estimate and estimate.description else '' }}</textarea>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">備考</label>
+                    <textarea name="notes" class="form-control" rows="2">{{ estimate.notes if estimate and estimate.notes else '' }}</textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Items -->
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            見積明細
+            <button type="button" class="btn btn-sm btn-primary" onclick="addRow()">
+                <i class="bi bi-plus-lg"></i> 行追加
+            </button>
+        </div>
+        <div class="card-body">
+            <table class="table" id="itemsTable">
+                <thead>
+                    <tr>
+                        <th width="50">No.</th>
+                        <th width="120">分類</th>
+                        <th>品名・内容</th>
+                        <th width="80">数量</th>
+                        <th width="80">単位</th>
+                        <th width="120">単価</th>
+                        <th width="120">金額</th>
+                        <th width="50"></th>
+                    </tr>
+                </thead>
+                <tbody id="itemsBody">
+                </tbody>
+                <tfoot>
+                    <tr class="table-light">
+                        <td colspan="6" class="text-end fw-bold">小計</td>
+                        <td class="text-end fw-bold" id="subtotal">¥0</td>
+                        <td></td>
+                    </tr>
+                    <tr class="table-light">
+                        <td colspan="6" class="text-end">消費税</td>
+                        <td class="text-end" id="taxAmount">¥0</td>
+                        <td></td>
+                    </tr>
+                    <tr class="table-primary">
+                        <td colspan="6" class="text-end fw-bold">合計</td>
+                        <td class="text-end fw-bold fs-5" id="totalAmount">¥0</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-end gap-2">
+        <a href="/estimates" class="btn btn-outline-secondary">キャンセル</a>
+        <button type="submit" class="btn btn-primary btn-lg">
+            <i class="bi bi-save"></i> {% if edit_mode %}更新{% else %}作成{% endif %}
+        </button>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let rowCount = 0;
+
+function addRow(data = {}) {
+    rowCount++;
+    const tbody = document.getElementById('itemsBody');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+        <td>${rowCount}</td>
+        <td>
+            <select class="form-select form-select-sm item-type" onchange="calcRow(this)">
+                <option value="material" ${data.item_type === 'material' ? 'selected' : ''}>材料費</option>
+                <option value="labor" ${data.item_type === 'labor' ? 'selected' : ''}>労務費</option>
+                <option value="expense" ${data.item_type === 'expense' ? 'selected' : ''}>諸経費</option>
+            </select>
+        </td>
+        <td><input type="text" class="form-control form-control-sm item-desc" value="${data.description || ''}" required></td>
+        <td><input type="number" class="form-control form-control-sm item-qty" value="${data.quantity || 1}" step="0.01" min="0.01" onchange="calcRow(this)" required></td>
+        <td><input type="text" class="form-control form-control-sm item-unit" value="${data.unit || '式'}"></td>
+        <td><input type="number" class="form-control form-control-sm item-price" value="${data.unit_price || 0}" step="1" onchange="calcRow(this)" required></td>
+        <td class="text-end item-amount">¥0</td>
+        <td><button type="button" class="btn btn-sm btn-outline-danger" onclick="removeRow(this)"><i class="bi bi-trash"></i></button></td>
+    `;
+    tbody.appendChild(tr);
+    calcRow(tr.querySelector('.item-qty'));
+}
+
+function removeRow(btn) {
+    btn.closest('tr').remove();
+    renumber();
+    calcTotal();
+}
+
+function renumber() {
+    const rows = document.querySelectorAll('#itemsBody tr');
+    rowCount = 0;
+    rows.forEach(tr => { rowCount++; tr.cells[0].textContent = rowCount; });
+}
+
+function calcRow(el) {
+    const tr = el.closest('tr');
+    const qty = parseFloat(tr.querySelector('.item-qty').value) || 0;
+    const price = parseFloat(tr.querySelector('.item-price').value) || 0;
+    const amount = qty * price;
+    tr.querySelector('.item-amount').textContent = '¥' + amount.toLocaleString();
+    calcTotal();
+}
+
+function calcTotal() {
+    let subtotal = 0;
+    document.querySelectorAll('#itemsBody tr').forEach(tr => {
+        const qty = parseFloat(tr.querySelector('.item-qty').value) || 0;
+        const price = parseFloat(tr.querySelector('.item-price').value) || 0;
+        subtotal += qty * price;
+    });
+    const taxRate = parseFloat(document.querySelector('[name=tax_rate]').value) || 10;
+    const tax = Math.round(subtotal * taxRate / 100);
+    document.getElementById('subtotal').textContent = '¥' + subtotal.toLocaleString();
+    document.getElementById('taxAmount').textContent = '¥' + tax.toLocaleString();
+    document.getElementById('totalAmount').textContent = '¥' + (subtotal + tax).toLocaleString();
+}
+
+function collectItems() {
+    const items = [];
+    document.querySelectorAll('#itemsBody tr').forEach((tr, idx) => {
+        const qty = parseFloat(tr.querySelector('.item-qty').value) || 0;
+        const price = parseFloat(tr.querySelector('.item-price').value) || 0;
+        items.push({
+            item_no: idx + 1,
+            item_type: tr.querySelector('.item-type').value,
+            description: tr.querySelector('.item-desc').value,
+            quantity: qty,
+            unit: tr.querySelector('.item-unit').value,
+            unit_price: price,
+            amount: qty * price,
+        });
+    });
+    return items;
+}
+
+document.getElementById('estimateForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const form = e.target;
+    const data = {
+        project_id: parseInt(form.project_id.value),
+        title: form.title.value,
+        estimate_date: form.estimate_date.value,
+        valid_until: form.valid_until.value || null,
+        delivery_date: form.delivery_date.value || null,
+        tax_rate: parseFloat(form.tax_rate.value),
+        description: form.description.value || null,
+        notes: form.notes.value || null,
+        items: collectItems(),
+    };
+
+    const url = {% if edit_mode %}'/api/v1/estimates/{{ estimate.id }}'{% else %}'/api/v1/estimates'{% endif %};
+    const method = {% if edit_mode %}'PUT'{% else %}'POST'{% endif %};
+
+    const res = await fetch(url, {
+        method: method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+    });
+
+    if (res.ok) {
+        const result = await res.json();
+        window.location.href = '/estimates/' + result.id;
+    } else {
+        const err = await res.json();
+        alert(err.detail || 'エラーが発生しました');
+    }
+});
+
+// Initialize
+document.querySelector('[name=tax_rate]').addEventListener('change', calcTotal);
+
+{% if estimate and estimate.items %}
+    {% for item in estimate.items | sort(attribute='item_no') %}
+    addRow({
+        item_type: '{{ item.item_type }}',
+        description: '{{ item.description }}',
+        quantity: {{ item.quantity }},
+        unit: '{{ item.unit or "式" }}',
+        unit_price: {{ item.unit_price }},
+    });
+    {% endfor %}
+{% else %}
+    addRow({ item_type: 'material' });
+{% endif %}
+</script>
+{% endblock %}

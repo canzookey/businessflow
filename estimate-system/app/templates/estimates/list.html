@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}見積一覧 - 見積積算システム{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>見積一覧</h2>
+    <a href="/estimates/new" class="btn btn-primary">
+        <i class="bi bi-plus-lg"></i> 新規見積作成
+    </a>
+</div>
+
+<!-- Search / Filter -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-4">
+                <input type="text" name="q" class="form-control" placeholder="件名で検索..." value="{{ q or '' }}">
+            </div>
+            <div class="col-md-3">
+                <select name="status" class="form-select">
+                    <option value="">全ステータス</option>
+                    {% for key, label in status_labels.items() %}
+                    <option value="{{ key }}" {% if status_filter == key %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-outline-primary w-100">検索</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>見積番号</th>
+                    <th>件名</th>
+                    <th>顧客</th>
+                    <th>合計金額</th>
+                    <th>ステータス</th>
+                    <th>見積日</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for e in estimates %}
+                <tr>
+                    <td><a href="/estimates/{{ e.id }}">{{ e.estimate_no }}</a></td>
+                    <td>{{ e.title }}</td>
+                    <td>{{ e.project.customer.name if e.project and e.project.customer else '-' }}</td>
+                    <td>¥{{ "{:,.0f}".format(e.total_amount) }}</td>
+                    <td><span class="status-{{ e.status }}">{{ status_labels.get(e.status, e.status) }}</span></td>
+                    <td>{{ e.estimate_date }}</td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <a href="/estimates/{{ e.id }}" class="btn btn-outline-primary" title="詳細">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                            <a href="/estimates/{{ e.id }}/excel" class="btn btn-outline-success" title="Excel">
+                                <i class="bi bi-file-earmark-excel"></i>
+                            </a>
+                            <form method="post" action="/api/v1/estimates/{{ e.id }}/duplicate" style="display:inline">
+                                <button type="submit" class="btn btn-outline-secondary" title="複製">
+                                    <i class="bi bi-copy"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% if not estimates %}
+                <tr><td colspan="7" class="text-center text-muted">見積がありません</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+
+        <!-- Pagination -->
+        {% if total > limit %}
+        <nav>
+            <ul class="pagination justify-content-center">
+                {% set pages = (total + limit - 1) // limit %}
+                {% set current_page = skip // limit + 1 %}
+                {% for p in range(1, pages + 1) %}
+                <li class="page-item {% if p == current_page %}active{% endif %}">
+                    <a class="page-link" href="?skip={{ (p-1)*limit }}&limit={{ limit }}&q={{ q or '' }}&status={{ status_filter or '' }}">{{ p }}</a>
+                </li>
+                {% endfor %}
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}積算マスタ - 見積積算システム{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>積算項目マスタ</h2>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#masterModal" onclick="resetForm()">
+        <i class="bi bi-plus-lg"></i> 新規登録
+    </button>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-3">
+                <select name="category" class="form-select">
+                    <option value="">全分類</option>
+                    <option value="material" {% if category == 'material' %}selected{% endif %}>材料費</option>
+                    <option value="labor" {% if category == 'labor' %}selected{% endif %}>労務費</option>
+                    <option value="expense" {% if category == 'expense' %}selected{% endif %}>諸経費</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <input type="text" name="q" class="form-control" placeholder="名称・コードで検索..." value="{{ q or '' }}">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-outline-primary w-100">検索</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>コード</th>
+                    <th>分類</th>
+                    <th>名称</th>
+                    <th>単位</th>
+                    <th class="text-end">標準単価</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in masters %}
+                <tr>
+                    <td>{{ m.code }}</td>
+                    <td>{{ type_labels.get(m.category, m.category) }}</td>
+                    <td>{{ m.name }}</td>
+                    <td>{{ m.unit or '-' }}</td>
+                    <td class="text-end">{{ '¥{:,.0f}'.format(m.standard_price) if m.standard_price else '-' }}</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary" onclick="editMaster({{ m.id }}, '{{ m.category }}', '{{ m.code }}', '{{ m.name }}', '{{ m.unit or "" }}', {{ m.standard_price or 0 }})">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% if not masters %}
+                <tr><td colspan="6" class="text-center text-muted">積算項目がありません</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="masterModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="masterForm">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="masterModalTitle">積算項目登録</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="masterId">
+                    <div class="mb-3">
+                        <label class="form-label">分類 <span class="text-danger">*</span></label>
+                        <select id="mCategory" class="form-select" required>
+                            <option value="material">材料費</option>
+                            <option value="labor">労務費</option>
+                            <option value="expense">諸経費</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">コード <span class="text-danger">*</span></label>
+                        <input type="text" id="mCode" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">名称 <span class="text-danger">*</span></label>
+                        <input type="text" id="mName" class="form-control" required>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">単位</label>
+                            <input type="text" id="mUnit" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">標準単価</label>
+                            <input type="number" id="mPrice" class="form-control" step="1">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">キャンセル</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function resetForm() {
+    document.getElementById('masterModalTitle').textContent = '積算項目登録';
+    document.getElementById('masterId').value = '';
+    ['mCategory','mCode','mName','mUnit','mPrice'].forEach(id => {
+        document.getElementById(id).value = '';
+    });
+}
+
+function editMaster(id, category, code, name, unit, price) {
+    document.getElementById('masterModalTitle').textContent = '積算項目編集';
+    document.getElementById('masterId').value = id;
+    document.getElementById('mCategory').value = category;
+    document.getElementById('mCode').value = code;
+    document.getElementById('mName').value = name;
+    document.getElementById('mUnit').value = unit;
+    document.getElementById('mPrice').value = price;
+    new bootstrap.Modal(document.getElementById('masterModal')).show();
+}
+
+document.getElementById('masterForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const id = document.getElementById('masterId').value;
+    const data = {
+        category: document.getElementById('mCategory').value,
+        code: document.getElementById('mCode').value,
+        name: document.getElementById('mName').value,
+        unit: document.getElementById('mUnit').value || null,
+        standard_price: parseFloat(document.getElementById('mPrice').value) || null,
+    };
+    const url = id ? `/api/v1/item-masters/${id}` : '/api/v1/item-masters';
+    const method = id ? 'PUT' : 'POST';
+    const res = await fetch(url, {
+        method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+    });
+    if (res.ok) { location.reload(); }
+    else { const err = await res.json(); alert(err.detail || 'エラーが発生しました'); }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}顧客一覧 - 見積積算システム{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>顧客一覧</h2>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#customerModal" onclick="resetForm()">
+        <i class="bi bi-plus-lg"></i> 新規登録
+    </button>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-4">
+                <input type="text" name="q" class="form-control" placeholder="顧客名・コードで検索..." value="{{ q or '' }}">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-outline-primary w-100">検索</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>コード</th>
+                    <th>顧客名</th>
+                    <th>電話番号</th>
+                    <th>担当者</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in customers %}
+                <tr>
+                    <td>{{ c.code }}</td>
+                    <td>{{ c.name }}</td>
+                    <td>{{ c.phone or '-' }}</td>
+                    <td>{{ c.contact_person or '-' }}</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary" onclick="editCustomer({{ c.id }}, '{{ c.code }}', '{{ c.name }}', '{{ c.name_kana or "" }}', '{{ c.postal_code or "" }}', '{{ c.address or "" }}', '{{ c.phone or "" }}', '{{ c.email or "" }}', '{{ c.contact_person or "" }}')">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% if not customers %}
+                <tr><td colspan="5" class="text-center text-muted">顧客がありません</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="customerModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form id="customerForm">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalTitle">顧客登録</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="customerId">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label">顧客コード <span class="text-danger">*</span></label>
+                            <input type="text" id="code" class="form-control" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">顧客名 <span class="text-danger">*</span></label>
+                            <input type="text" id="name" class="form-control" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">フリガナ</label>
+                            <input type="text" id="nameKana" class="form-control">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">郵便番号</label>
+                            <input type="text" id="postalCode" class="form-control">
+                        </div>
+                        <div class="col-md-9">
+                            <label class="form-label">住所</label>
+                            <input type="text" id="address" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">電話番号</label>
+                            <input type="text" id="phone" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">メール</label>
+                            <input type="email" id="email" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">担当者</label>
+                            <input type="text" id="contactPerson" class="form-control">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">キャンセル</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function resetForm() {
+    document.getElementById('modalTitle').textContent = '顧客登録';
+    document.getElementById('customerId').value = '';
+    document.getElementById('code').value = '';
+    document.getElementById('code').readOnly = false;
+    ['name','nameKana','postalCode','address','phone','email','contactPerson'].forEach(id => {
+        document.getElementById(id).value = '';
+    });
+}
+
+function editCustomer(id, code, name, nameKana, postalCode, address, phone, email, contactPerson) {
+    document.getElementById('modalTitle').textContent = '顧客編集';
+    document.getElementById('customerId').value = id;
+    document.getElementById('code').value = code;
+    document.getElementById('code').readOnly = true;
+    document.getElementById('name').value = name;
+    document.getElementById('nameKana').value = nameKana;
+    document.getElementById('postalCode').value = postalCode;
+    document.getElementById('address').value = address;
+    document.getElementById('phone').value = phone;
+    document.getElementById('email').value = email;
+    document.getElementById('contactPerson').value = contactPerson;
+    new bootstrap.Modal(document.getElementById('customerModal')).show();
+}
+
+document.getElementById('customerForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const id = document.getElementById('customerId').value;
+    const data = {
+        code: document.getElementById('code').value,
+        name: document.getElementById('name').value,
+        name_kana: document.getElementById('nameKana').value || null,
+        postal_code: document.getElementById('postalCode').value || null,
+        address: document.getElementById('address').value || null,
+        phone: document.getElementById('phone').value || null,
+        email: document.getElementById('email').value || null,
+        contact_person: document.getElementById('contactPerson').value || null,
+    };
+
+    const url = id ? `/api/v1/customers/${id}` : '/api/v1/customers';
+    const method = id ? 'PUT' : 'POST';
+
+    const res = await fetch(url, {
+        method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+    });
+    if (res.ok) { location.reload(); }
+    else { const err = await res.json(); alert(err.detail || 'エラーが発生しました'); }
+});
+</script>
+{% endblock %}
